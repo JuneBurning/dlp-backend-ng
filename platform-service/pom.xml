@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent><groupId>com.dlp</groupId><artifactId>security-platform-backend</artifactId><version>0.1.0-SNAPSHOT</version></parent>
+    <artifactId>platform-service</artifactId>
+    <name>platform-service</name>
+    <description>平台管理域：租户/RBAC/MFA/操作审计日志</description>
+    <dependencies>
+        <dependency><groupId>com.dlp</groupId><artifactId>platform-common</artifactId></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
+        <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
+        <!-- 测试用内嵌 H2（单元测试不依赖真实 PostgreSQL） -->
+        <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
+        <!-- 密码哈希：仅引入 crypto，不引入完整 spring-security（避免其自动保护全部端点） -->
+        <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-crypto</artifactId></dependency>
+        <!-- Base32：TotpService（platform-common 已引，此处显式便于 platform-service 直接使用） -->
+        <dependency><groupId>commons-codec</groupId><artifactId>commons-codec</artifactId></dependency>
+        <!-- 阿里云短信 SDK：AliyunSmsSender 真实实现（dlp.auth.sms.provider=aliyun 激活）。optional 不传染。 -->
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>dysmsapi20170525</artifactId>
+            <version>2.0.24</version>
+            <optional>true</optional>
+        </dependency>
+        <!-- Spring LDAP：LdapAuthService 真实实现（dlp.auth.ldap.enabled=true 激活）。optional 不传染。 -->
+        <dependency>
+            <groupId>org.springframework.ldap</groupId>
+            <artifactId>spring-ldap-core</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>net.jqwik</groupId><artifactId>jqwik</artifactId><scope>test</scope></dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals><goal>repackage</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- 启用 -parameters：让 @RequestParam/@PathVariable 可按参数名绑定（Spring Boot 默认期望） -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration><parameters>true</parameters></configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

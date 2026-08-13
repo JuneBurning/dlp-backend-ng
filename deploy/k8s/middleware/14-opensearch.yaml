@@ -1,0 +1,51 @@
+# OpenSearch 2.13 (ES 兼容, Apache-2.0) —— 日志检索/调查/狩猎
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opensearch-pvc
+  namespace: dlp-mw
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensearch
+  namespace: dlp-mw
+spec:
+  selector: { app: opensearch }
+  ports:
+    - { name: http, port: 9200, targetPort: 9200 }
+    - { name: metrics, port: 9600, targetPort: 9600 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensearch
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: opensearch } }
+  template:
+    metadata: { labels: { app: opensearch } }
+    spec:
+      containers:
+        - name: opensearch
+          image: opensearchproject/opensearch:2.13.0
+          ports: [{ containerPort: 9200 }, { containerPort: 9600 }]
+          env:
+            - { name: cluster.name, value: dlp-opensearch }
+            - { name: node.name, value: dlp-os-0 }
+            - { name: discovery.type, value: single-node }
+            - { name: bootstrap.memory_lock, value: "true" }
+            - { name: OPENSEARCH_JAVA_OPTS, value: "-Xms512m -Xmx512m" }
+            - { name: OPENSEARCH_INITIAL_ADMIN_PASSWORD, value: DlpAdmin@2026 }
+          volumeMounts:
+            - { name: data, mountPath: /usr/share/opensearch/data }
+          readinessProbe:
+            exec: { command: [sh, -c, "curl -fsS -u admin:DlpAdmin@2026 http://localhost:9200/_cluster/health"] }
+            periodSeconds: 15
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: opensearch-pvc }

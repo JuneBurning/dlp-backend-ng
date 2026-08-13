@@ -1,0 +1,22 @@
+# 测试：H2 + 内存 config-store，不依赖外部中间件
+spring:
+  datasource:
+    url: jdbc:h2:mem:retention-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+dlp:
+  retention:
+    purge-fixed-delay-ms: 30000
+    retry-delay-ms: 0
+    config-store: inmem
+logging:
+  level: { com.dlp.platform: WARN }

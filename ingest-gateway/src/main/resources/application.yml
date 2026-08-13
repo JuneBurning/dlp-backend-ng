@@ -1,0 +1,31 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: ingest-gateway
+  profiles:
+    active: inmem
+  jackson:
+    default-property-inclusion: non_null
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+logging:
+  level:
+    com.dlp.platform: INFO
+
+dlp:
+  ingest:
+    max-batch-count: 10000
+    max-batch-bytes: 10485760   # 10 MB
+    rate-limit-capacity: 100
+    rate-limit-refill-per-sec: 20
+    agent-token-lifetime-seconds: 86400   # 24h

@@ -1,0 +1,44 @@
+# zero-trust-service (port 8088)
+apiVersion: v1
+kind: Service
+metadata:
+  name: zero-trust-service
+  namespace: dlp-svc
+spec:
+
+  selector: { app: zero-trust-service }
+  ports:
+    - { name: http, port: 8088, targetPort: 8088 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zero-trust-service
+  namespace: dlp-svc
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: zero-trust-service } }
+  template:
+    metadata: { labels: { app: zero-trust-service } }
+    spec:
+      containers:
+        - name: zero-trust-service
+          image: dlp/zero-trust-service:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8088 }]
+          envFrom:
+            - configMapRef: { name: dlp-app-config }
+            - secretRef: { name: dlp-mw-secret }
+            - secretRef: { name: dlp-jwt-secret }
+          readinessProbe:
+            tcpSocket: { port: 8088 }
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket: { port: 8088 }
+            initialDelaySeconds: 120
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }

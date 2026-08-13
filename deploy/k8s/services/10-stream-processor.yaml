@@ -1,0 +1,44 @@
+# stream-processor (port 8083)
+apiVersion: v1
+kind: Service
+metadata:
+  name: stream-processor
+  namespace: dlp-svc
+spec:
+
+  selector: { app: stream-processor }
+  ports:
+    - { name: http, port: 8083, targetPort: 8083 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stream-processor
+  namespace: dlp-svc
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: stream-processor } }
+  template:
+    metadata: { labels: { app: stream-processor } }
+    spec:
+      containers:
+        - name: stream-processor
+          image: dlp/stream-processor:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8083 }]
+          envFrom:
+            - configMapRef: { name: dlp-app-config }
+            - secretRef: { name: dlp-mw-secret }
+            - secretRef: { name: dlp-jwt-secret }
+          readinessProbe:
+            tcpSocket: { port: 8083 }
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket: { port: 8083 }
+            initialDelaySeconds: 120
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }

@@ -1,0 +1,32 @@
+server:
+  port: 8094
+spring:
+  application: { name: retention-service }
+  profiles: { active: inmem }
+  # 数据源：缺省 H2 内存（PG 模式，standalone 可跑）；生产用环境变量覆盖为 PostgreSQL
+  datasource:
+    url: ${DLP_PG_URL:jdbc:h2:mem:retentiondb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
+    driver-class-name: ${DLP_PG_DRIVER:org.h2.Driver}
+    username: ${DLP_PG_USER:sa}
+    password: ${DLP_PG_PASSWORD:}
+  jpa:
+    database-platform: ${DLP_JPA_DIALECT:org.hibernate.dialect.H2Dialect}
+    hibernate:
+      ddl-auto: none               # schema.sql 显式建表
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always                  # schema.sql(IF NOT EXISTS) 幂等
+      encoding: UTF-8
+logging:
+  level: { com.dlp.platform: INFO }
+dlp:
+  retention:
+    purge-fixed-delay-ms: 30000   # 清理调度间隔（Req 16.2：24h 窗口内周期执行）
+    retry-delay-ms: 0            # 迁移重试间隔（测试用 0）
+    config-store: inmem          # 保留配置存储：inmem（缺省）/ jpa（PostgreSQL）
+
+# 生产激活示例（环境变量覆盖）：
+#   DLP_PG_URL=jdbc:postgresql://.../dlp DLP_PG_DRIVER=org.postgresql.Driver \
+#   DLP_PG_USER=dlp DLP_PG_PASSWORD=... DLP_JPA_DIALECT=org.hibernate.dialect.PostgreSQLDialect \
+#   DLP_RETENTION_CONFIG_STORE=jpa

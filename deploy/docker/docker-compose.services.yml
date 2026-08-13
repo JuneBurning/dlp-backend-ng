@@ -1,0 +1,368 @@
+# =============================================================================
+# DLP 安全运营平台 —— 微服务编排(docker-compose, 全量真实接线)
+# 15 个微服务 + 网关, 实际连接 dlp-mw 网络里的 9 类真实中间件。
+# 用法(在仓库根目录执行):
+#   docker compose -f deploy/docker/docker-compose.services.yml build
+#   docker compose -f deploy/docker/docker-compose.services.yml up -d
+#   docker compose -f deploy/docker/docker-compose.services.yml logs -f gateway-service
+# 前置: 先起中间件 docker compose -f deploy/docker/docker-compose.middleware.yml up -d
+#       或直接用顶层 docker compose -f deploy/docker/docker-compose.yml up -d 一把全起。
+# =============================================================================
+
+# 共享中间件连接变量(指向 dlp-mw 网络里的容器名)。各服务 <<: *mw-env 合并后再追加自己的 provider 翻转变量。
+x-mw-env: &mw-env
+  TZ: Asia/Shanghai
+  # ---- PostgreSQL(placeholder 服务用 DLP_PG_*;硬编码 H2 的 policy/zero-trust/soar 另设 SPRING_DATASOURCE_*)----
+  DLP_PG_URL: jdbc:postgresql://postgres:5432/dlp_platform
+  DLP_PG_USER: dlp
+  DLP_PG_PASSWORD: ${POSTGRES_PASSWORD:-dlp@2026}
+  DLP_PG_DRIVER: org.postgresql.Driver
+  DLP_JPA_DIALECT: org.hibernate.dialect.PostgreSQLDialect
+  # ---- OpenSearch ----
+  DLP_OPENSEARCH_HOST: opensearch
+  DLP_OPENSEARCH_PORT: 9200
+  DLP_OPENSEARCH_SCHEME: https
+  DLP_OPENSEARCH_USER: admin
+  DLP_OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:-DlpAdmin@2026}
+  # ---- MinIO ----
+  DLP_MINIO_ENDPOINT: http://minio:9000
+  DLP_MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-dlp_minio}
+  DLP_MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-dlp@MinIO2026}
+  # ---- ClickHouse ----
+  DLP_CLICKHOUSE_URL: jdbc:ch://clickhouse:8123/default
+  DLP_CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+  DLP_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+  # ---- NebulaGraph ----
+  DLP_NEBULA_HOSTS: nebula-graphd:9669
+  DLP_NEBULA_USER: root
+  DLP_NEBULA_PASSWORD: nebula
+  DLP_NEBULA_SPACE: dlp_graph
+  # ---- Milvus ----
+  DLP_MILVUS_HOST: milvus
+  DLP_MILVUS_PORT: 19530
+  # ---- Temporal ----
+  DLP_TEMPORAL_TARGET: temporal:7233
+  DLP_TEMPORAL_NAMESPACE: default
+  DLP_TEMPORAL_TASK_QUEUE: soar-playbooks
+  # ---- Kafka ----
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  DLP_BUS_PROVIDER: kafka
+  # ---- Redis(gateway/ingest 用 REDIS_*;soar/zero-trust 用 SPRING_DATA_REDIS_*)----
+  SPRING_DATA_REDIS_HOST: redis
+  SPRING_DATA_REDIS_PORT: 6379
+  SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-dlpRedis2026}
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-dlpRedis2026}
+  # ---- JWT ----
+  JWT_SECRET: ${JWT_SECRET:-dlp-platform-secret-change-me-please-32bytes}
+  DLP_JWT_SECRET: ${JWT_SECRET:-dlp-platform-secret-change-me-please-32bytes}
+
+x-service: &service-base
+  restart: unless-stopped
+  networks: [dlp-mw, dlp-svc]
+
+# H2 硬编码服务的 PG 覆盖(policy/zero-trust/soar 的 spring.datasource.* 无 placeholder, 用标准 Spring env 覆盖)
+x-pg-datasource: &pg-datasource
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dlp_platform
+  SPRING_DATASOURCE_USERNAME: dlp
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dlp@2026}
+  SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+  SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+
+# 核心中间件就绪依赖(postgres/redis/kafka healthy), 各服务按需追加
+x-deps-core: &deps-core
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  kafka: { condition: service_healthy }
+
+services:
+
+  # ============ ingest-gateway 8081(接入网关, Redis)============
+  ingest-gateway:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: ingest-gateway, PORT: "8081" }
+    image: dlp/ingest-gateway:0.1.0
+    container_name: dlp-ingest-gateway
+    ports: ["8081:8081"]
+    environment:
+      <<: *mw-env
+    depends_on:
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  # ============ policy-service 8082(PG + Kafka, H2 硬编码→PG 覆盖)============
+  policy-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: policy-service, PORT: "8082" }
+    image: dlp/policy-service:0.1.0
+    container_name: dlp-policy-service
+    ports: ["8082:8082"]
+    environment:
+      <<: *mw-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dlp_platform
+      SPRING_DATASOURCE_USERNAME: dlp
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dlp@2026}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+    depends_on: *deps-core
+
+  # ============ stream-processor 8083(Kafka, 无数据源)============
+  stream-processor:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: stream-processor, PORT: "8083" }
+    image: dlp/stream-processor:0.1.0
+    container_name: dlp-stream-processor
+    ports: ["8083:8083"]
+    environment:
+      <<: *mw-env
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  # ============ audit-service 8084(OpenSearch + MinIO, 无数据源)============
+  audit-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: audit-service, PORT: "8084" }
+    image: dlp/audit-service:0.1.0
+    container_name: dlp-audit-service
+    ports: ["8084:8084"]
+    environment:
+      <<: *mw-env
+      DLP_SEARCH_PROVIDER: opensearch
+      DLP_SEARCH_EVENT_STORE: opensearch
+      DLP_OBJECT_PROVIDER: minio
+      DLP_AUDIT_EXPORT_STORE: opensearch
+    depends_on:
+      opensearch: { condition: service_healthy }
+      minio: { condition: service_healthy }
+
+  # ============ dlp-center 8085(PG/Kafka/OS/CH/MinIO/Nebula/Milvus, 默认全 real)============
+  dlp-center:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: dlp-center, PORT: "8085" }
+    image: dlp/dlp-center:0.1.0
+    container_name: dlp-center
+    ports: ["8085:8085"]
+    environment:
+      <<: *mw-env
+    depends_on:
+      <<: *deps-core
+      opensearch: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      nebula-init: { condition: service_completed_successfully }
+      nebula-graphd: { condition: service_healthy }
+      milvus: { condition: service_healthy }
+
+  # ============ xdr-service 8086(PG/OS/CH, 默认全 real)============
+  xdr-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: xdr-service, PORT: "8086" }
+    image: dlp/xdr-service:0.1.0
+    container_name: dlp-xdr-service
+    ports: ["8086:8086"]
+    environment:
+      <<: *mw-env
+    depends_on:
+      <<: *deps-core
+      opensearch: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+
+  # ============ ueba-service 8087(Nebula, 默认 real;+Kafka)============
+  ueba-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: ueba-service, PORT: "8087" }
+    image: dlp/ueba-service:0.1.0
+    container_name: dlp-ueba-service
+    ports: ["8087:8087"]
+    environment:
+      <<: *mw-env
+    depends_on:
+      kafka: { condition: service_healthy }
+      nebula-init: { condition: service_completed_successfully }
+      nebula-graphd: { condition: service_healthy }
+
+  # ============ zero-trust-service 8088(PG/Redis/Kafka, H2 硬编码→PG 覆盖)============
+  zero-trust-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: zero-trust-service, PORT: "8088" }
+    image: dlp/zero-trust-service:0.1.0
+    container_name: dlp-zero-trust-service
+    ports: ["8088:8088"]
+    environment:
+      <<: *mw-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dlp_platform
+      SPRING_DATASOURCE_USERNAME: dlp
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dlp@2026}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+      DLP_ZEROTRUST_SEGMENT_PROVIDER: jpa
+      DLP_ZEROTRUST_SESSION_PROVIDER: redis
+    depends_on: *deps-core
+
+  # ============ soar-service 8089(PG/Redis/Kafka/Temporal, H2 硬编码→PG 覆盖)============
+  soar-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: soar-service, PORT: "8089" }
+    image: dlp/soar-service:0.1.0
+    container_name: dlp-soar-service
+    ports: ["8089:8089"]
+    environment:
+      <<: *mw-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dlp_platform
+      SPRING_DATASOURCE_USERNAME: dlp
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dlp@2026}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+      DLP_SOAR_STORE_PROVIDER: jpa
+      DLP_SOAR_IDEMPOTENCY_PROVIDER: redis
+      DLP_SOAR_ENGINE_PROVIDER: temporal
+    depends_on:
+      <<: *deps-core
+      temporal: { condition: service_started }
+
+  # ============ investigation-service 8090(OpenSearch/MinIO/Nebula, 无数据源)============
+  investigation-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: investigation-service, PORT: "8090" }
+    image: dlp/investigation-service:0.1.0
+    container_name: dlp-investigation-service
+    ports: ["8090:8090"]
+    environment:
+      <<: *mw-env
+      DLP_SEARCH_PROVIDER: opensearch
+      DLP_SEARCH_EVENT_STORE: opensearch
+      DLP_OBJECT_PROVIDER: minio
+      DLP_GRAPH_PROVIDER: nebula
+      DLP_INVESTIGATION_EVIDENCE_STORE: opensearch
+    depends_on:
+      opensearch: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      nebula-init: { condition: service_completed_successfully }
+      nebula-graphd: { condition: service_healthy }
+
+  # ============ aidr-service 8091(OpenSearch/Milvus/ClickHouse, 无数据源)============
+  aidr-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: aidr-service, PORT: "8091" }
+    image: dlp/aidr-service:0.1.0
+    container_name: dlp-aidr-service
+    ports: ["8091:8091"]
+    environment:
+      <<: *mw-env
+      DLP_SEARCH_PROVIDER: opensearch
+      DLP_AIDR_STORE: opensearch
+      DLP_VECTOR_PROVIDER: milvus
+      DLP_AIDR_USAGE_STORE: clickhouse
+      DLP_TIMESERIES_PROVIDER: clickhouse
+    depends_on:
+      opensearch: { condition: service_healthy }
+      milvus: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+
+  # ============ compliance-service 8092(PG placeholder + ClickHouse + MinIO)============
+  compliance-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: compliance-service, PORT: "8092" }
+    image: dlp/compliance-service:0.1.0
+    container_name: dlp-compliance-service
+    ports: ["8092:8092"]
+    environment:
+      <<: *mw-env
+      DLP_COMPLIANCE_METRIC_STORE: clickhouse
+      DLP_TIMESERIES_PROVIDER: clickhouse
+      DLP_OBJECT_PROVIDER: minio
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      minio: { condition: service_healthy }
+
+  # ============ platform-service 8093(PG placeholder + JWT, 无中间件 provider)============
+  platform-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: platform-service, PORT: "8093" }
+    image: dlp/platform-service:0.1.0
+    container_name: dlp-platform-service
+    ports: ["8093:8093"]
+    environment:
+      <<: *mw-env
+    depends_on:
+      <<: *deps-core
+
+  # ============ retention-service 8094(PG placeholder + OS + CH)============
+  retention-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: retention-service, PORT: "8094" }
+    image: dlp/retention-service:0.1.0
+    container_name: dlp-retention-service
+    ports: ["8094:8094"]
+    environment:
+      <<: *mw-env
+      DLP_RETENTION_CONFIG_STORE: jpa
+      DLP_SEARCH_PROVIDER: opensearch
+      DLP_TIMESERIES_PROVIDER: clickhouse
+    depends_on:
+      postgres: { condition: service_healthy }
+      opensearch: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+
+  # ============ gateway-service 8095(网关, Redis 限流 + docker profile 路由)============
+  gateway-service:
+    <<: *service-base
+    build:
+      context: ../../
+      dockerfile: deploy/docker/Dockerfile
+      args: { SERVICE: gateway-service, PORT: "8095" }
+    image: dlp/gateway-service:0.1.0
+    container_name: dlp-gateway-service
+    ports: ["8095:8095"]
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-dlpRedis2026}
+      JWT_SECRET: ${JWT_SECRET:-dlp-platform-secret-change-me-please-32bytes}
+    depends_on:
+      redis: { condition: service_healthy }
+
+# 网络由顶层 docker-compose.yml 声明(include 合并); 本文件不重复声明以避免冲突。
+# 服务 anchors 里 networks: [dlp-mw, dlp-svc] 由顶层提供。

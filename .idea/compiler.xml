@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="investigation-service" />
+        <module name="aidr-service" />
+        <module name="audit-service" />
+        <module name="stream-processor" />
+        <module name="dlp-center" />
+        <module name="retention-service" />
+        <module name="soar-service" />
+        <module name="zero-trust-service" />
+        <module name="compliance-service" />
+        <module name="flink-jobs" />
+        <module name="platform-service" />
+        <module name="policy-service" />
+        <module name="gateway-service" />
+        <module name="ueba-service" />
+        <module name="xdr-service" />
+        <module name="platform-common" />
+        <module name="etl-service" />
+        <module name="ingest-gateway" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="aidr-service" options="-parameters" />
+      <module name="audit-service" options="-parameters" />
+      <module name="compliance-service" options="-parameters" />
+      <module name="dlp-center" options="-parameters" />
+      <module name="etl-service" options="-parameters" />
+      <module name="flink-jobs" options="-parameters" />
+      <module name="gateway-service" options="-parameters" />
+      <module name="ingest-gateway" options="-parameters" />
+      <module name="investigation-service" options="-parameters" />
+      <module name="platform-common" options="-parameters" />
+      <module name="platform-service" options="-parameters" />
+      <module name="policy-service" options="-parameters" />
+      <module name="retention-service" options="-parameters" />
+      <module name="soar-service" options="-parameters" />
+      <module name="stream-processor" options="-parameters" />
+      <module name="ueba-service" options="-parameters" />
+      <module name="xdr-service" options="-parameters" />
+      <module name="zero-trust-service" options="-parameters" />
+    </option>
+  </component>
+</project>

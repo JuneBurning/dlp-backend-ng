@@ -1,0 +1,39 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: policy-service
+  # 数据源：缺省 H2 内存（PG 模式，standalone 可跑）；生产用环境变量覆盖为 PostgreSQL
+  datasource:
+    url: jdbc:h2:mem:policydb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+  h2:
+    console:
+      enabled: false
+  # Kafka（dlp.bus.provider=kafka 时启用；策略发布→policy-updates 经真实 Kafka）
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: policy-service
+      auto-offset-reset: earliest
+logging:
+  level:
+    com.dlp.platform: INFO
+
+dlp:
+  policy:
+    max-rule-spec-bytes: 1048576    # 1 MB (Req 2.1/2.2)
+    max-sample-events: 10000        # (Req 2.3)
+    simulate-timeout-seconds: 30    # (Req 2.3)
+  bus:
+    provider: inmem                # inmem | kafka（kafka 时策略发布走真实 Kafka 总线）
+  # 生产激活示例（环境变量覆盖）：
+  #   SPRING_DATASOURCE_URL=jdbc:postgresql://.../dlp
+  #   SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+  #   dlp.bus.provider=kafka

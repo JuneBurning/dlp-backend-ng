@@ -1,0 +1,57 @@
+# 测试专用配置：用内嵌 H2（PostgreSQL 兼容模式）替代真实 PostgreSQL，
+# 使单元/集成测试无需外部依赖即可运行。生产 application.yml 走真实 PostgreSQL。
+server:
+  port: 0
+spring:
+  application: { name: platform-service }
+  jackson: { default-property-inclusion: non_null }
+  datasource:
+    url: jdbc:h2:mem:platformdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ''
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc: { time_zone: UTC }
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+logging:
+  level: { com.dlp.platform: INFO }
+dlp:
+  platform:
+    mfa-validity-seconds: 300
+    mfa-max-failures: 5
+    mfa-lock-seconds: 300
+  auth:
+    jwt-secret: dlp-platform-secret-change-me-please-32bytes
+    access-token-ttl-seconds: 7200
+    refresh-token-ttl-seconds: 604800
+    public-paths:
+      - /api/auth/login
+      - /api/auth/refresh
+      - /api/auth/mfa/verify
+      - /api/auth/mfa/recovery
+      - /api/auth/mfa/sms/send
+      - /api/auth/mfa/sms/verify
+      - /api/auth/ldap/login
+    mfa:
+      totp-issuer: DLP-Security
+      token-ttl-seconds: 300
+      secret-encrypt-key: dlp-mfa-secret-change-me-please-32bytes
+    ldap:
+      enabled: false
+    sms:
+      enabled: false
+      provider: log
+      code-length: 6
+      expire-seconds: 300
+      send-interval-seconds: 60

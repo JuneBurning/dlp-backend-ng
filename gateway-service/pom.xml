@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent><groupId>com.dlp</groupId><artifactId>security-platform-backend</artifactId><version>0.1.0-SNAPSHOT</version></parent>
+    <artifactId>gateway-service</artifactId>
+    <name>gateway-service</name>
+    <description>API 网关：Redis 分布式限流 + RestClient 连接池转发 + Resilience4j 熔断重试（生产级）</description>
+
+    <properties>
+        <!-- Resilience4j 未由 spring-boot-dependencies BOM 管理，在此固定版本（兼容 Spring Boot 3.3 / Java 17） -->
+        <resilience4j.version>2.2.0</resilience4j.version>
+    </properties>
+
+    <dependencies>
+        <dependency><groupId>com.dlp</groupId><artifactId>platform-common</artifactId></dependency>
+        <dependency><groupId>com.dlp</groupId><artifactId>ingest-gateway</artifactId></dependency>
+        <dependency><groupId>com.dlp</groupId><artifactId>stream-processor</artifactId></dependency>
+        <dependency><groupId>com.dlp</groupId><artifactId>audit-service</artifactId></dependency>
+        <dependency><groupId>com.dlp</groupId><artifactId>soar-service</artifactId></dependency>
+
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
+        <!-- AOP：Resilience4j 注解切面 -->
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-aop</artifactId></dependency>
+
+        <!-- Redis：Lettuce 客户端 + 连接池（替代内存限流器，多副本共享配额） -->
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-redis</artifactId></dependency>
+        <dependency><groupId>org.apache.commons</groupId><artifactId>commons-pool2</artifactId></dependency>
+
+        <!-- Apache HttpClient5：RestClient 的连接池 + 超时 request factory -->
+        <dependency><groupId>org.apache.httpcomponents.client5</groupId><artifactId>httpclient5</artifactId></dependency>
+
+        <!-- Resilience4j：熔断 + 重试（每实例 JVM 状态，用户已确认） -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot3</artifactId>
+            <version>${resilience4j.version}</version>
+        </dependency>
+
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+        <!-- Testcontainers（限流器测试起 Redis 容器；无 Docker 时优雅跳过） -->
+        <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.testcontainers</groupId><artifactId>postgresql</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.testcontainers</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    </dependencies>
+    <build><plugins>
+        <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <executions>
+                <execution>
+                    <goals><goal>repackage</goal></goals>
+                </execution>
+            </executions>
+        </plugin>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration><parameters>true</parameters></configuration>
+        </plugin>
+    </plugins></build>
+</project>

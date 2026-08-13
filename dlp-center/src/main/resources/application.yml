@@ -1,0 +1,99 @@
+server:
+  port: 8085
+spring:
+  application:
+    name: dlp-center
+  jackson:
+    default-property-inclusion: non_null
+  datasource:
+    url: ${DLP_PG_URL:jdbc:postgresql://localhost:5432/dlp_platform}
+    driver-class-name: org.postgresql.Driver
+    username: ${DLP_PG_USER:dlp}
+    password: ${DLP_PG_PASSWORD:dlp@2026}
+    hikari:
+      pool-name: dlp-center-pg-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: none               # schema.sql 显式建表
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc: { time_zone: UTC }
+    defer-datasource-initialization: true   # schema.sql/data.sql 在 JPA 初始化后执行
+  sql:
+    init:
+      mode: always                  # schema.sql(IF NOT EXISTS) + data.sql(WHERE NOT EXISTS) 幂等
+      encoding: UTF-8
+logging:
+  level:
+    com.dlp.platform: INFO
+
+dlp:
+  center:
+    max-batch-handle: 500          # 批量处置上限（Req 4.7）
+    lineage-max-depth: 5          # 数据血缘最大追溯深度（Req 4.9）
+  ingest:                         # IngestProperties（合并运行时承载 ingest 模块）
+    max-batch-count: 10000
+    max-batch-bytes: 10485760     # 10MB
+    rate-limit-capacity: 100
+    rate-limit-refill-per-sec: 20
+    agent-token-lifetime-seconds: 86400   # 24h
+  dlp:
+    publish-policies-on-startup: true     # 启动发布已启用策略到 POLICY_UPDATES（喂给 DetectionProcessor）
+
+  # ===== 真实中间件接入（覆盖 platform-common 内存兜底实现）=====
+  # 告警检索 → OpenSearch（DLP 事件即告警，DlpService 读 AlertStore）
+  search:
+    provider: opensearch
+    opensearch:
+      host: ${DLP_OPENSEARCH_HOST:127.0.0.1}
+      port: ${DLP_OPENSEARCH_PORT:9200}
+      scheme: ${DLP_OPENSEARCH_SCHEME:https}
+      username: ${DLP_OPENSEARCH_USER:admin}
+      password: ${DLP_OPENSEARCH_PASSWORD:DlpAdmin@2026}
+      alert-index: dlp-alerts
+      trust-self-signed: true
+      auto-init-index: true
+    # 遥测事件读写保持合并运行时内存管线（agent→ingest→bus→检测同一 JVM），不切 OpenSearch
+    event-store: inmem
+  # 数据血缘 → NebulaGraph（DlpService.getDataLineage / SensitiveScan 血缘）
+  graph:
+    provider: nebula
+    nebula:
+      hosts: ${DLP_NEBULA_HOSTS:127.0.0.1:9669}
+      username: ${DLP_NEBULA_USER:root}
+      password: ${DLP_NEBULA_PASSWORD:nebula}
+      space: ${DLP_NEBULA_SPACE:dlp_graph}
+      auto-init-schema: true
+      replica-factor: 1
+  # 证据/附件对象存储 → MinIO（仍经 EncryptingObjectStore 静态加密）
+  object:
+    provider: minio
+    minio:
+      endpoint: ${DLP_MINIO_ENDPOINT:http://127.0.0.1:9100}
+      access-key: ${DLP_MINIO_ACCESS_KEY:dlp_minio}
+      secret-key: ${DLP_MINIO_SECRET_KEY:dlp@MinIO2026}
+      bucket: dlp-evidence
+      auto-create-bucket: true
+  # AI 证据语义检索 → Milvus
+  vector:
+    provider: milvus
+    milvus:
+      host: ${DLP_MILVUS_HOST:127.0.0.1}
+      port: ${DLP_MILVUS_PORT:19530}
+      collection: dlp_ai_evidence
+      dimension: 128
+      auto-init-collection: true
+  # 合规 SLA 趋势聚合 → ClickHouse
+  timeseries:
+    provider: clickhouse
+    clickhouse:
+      url: ${DLP_CLICKHOUSE_URL:jdbc:ch://127.0.0.1:8123/default}
+      username: ${DLP_CLICKHOUSE_USER:default}
+      password: ${DLP_CLICKHOUSE_PASSWORD:}
+      table: dlp_ts_points
+      auto-init-schema: true

@@ -1,0 +1,20 @@
+server:
+  port: 8087
+spring:
+  application: { name: ueba-service }
+  jackson: { default-property-inclusion: non_null }
+logging:
+  level: { com.dlp.platform: INFO }
+dlp:
+  ueba:
+    graph-timeout-seconds: 5     # 默认 5s（Req 6.7，可配 1-30）
+    max-depth: 6                 # 深度上限 1-6（Req 6.2/6.3）
+  graph:
+    provider: nebula             # 启用 NebulaGraph（覆盖 InMemoryGraphStore）
+    nebula:
+      hosts: ${DLP_NEBULA_HOSTS:127.0.0.1:9669}
+      username: ${DLP_NEBULA_USER:root}
+      password: ${DLP_NEBULA_PASSWORD:nebula}
+      space: ${DLP_NEBULA_SPACE:dlp_graph}
+      auto-init-schema: true
+      replica-factor: 1

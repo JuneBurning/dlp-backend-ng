@@ -1,0 +1,23 @@
+# k8s profile：下游寻址用 Service DNS 名（gateway 在 dlp-svc，下游服务同 namespace）；
+# Redis 在 dlp-mw namespace，跨 namespace 用全名。密码由 dlp-redis-secret 注入 REDIS_PASSWORD。
+dlp:
+  gateway:
+    targets:
+      ingest-gateway: http://ingest-gateway:8081
+      platform-service: http://platform-service:8093
+      policy-service: http://policy-service:8082
+      audit-service: http://audit-service:8084
+      dlp-center: http://dlp-center:8085
+      xdr-service: http://xdr-service:8086
+      ueba-service: http://ueba-service:8087
+      zero-trust-service: http://zero-trust-service:8088
+      soar-service: http://soar-service:8089
+      investigation-service: http://investigation-service:8090
+      aidr-service: http://aidr-service:8091
+      compliance-service: http://compliance-service:8092
+      retention-service: http://retention-service:8094
+spring:
+  data:
+    redis:
+      host: redis.dlp-mw.svc.cluster.local
+      port: 6379

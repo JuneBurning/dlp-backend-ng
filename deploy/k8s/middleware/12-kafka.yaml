@@ -1,0 +1,54 @@
+# Apache Kafka 3.7 (KRaft 单节点, 无 Zookeeper) —— 事件总线
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kafka-pvc
+  namespace: dlp-mw
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 10Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: dlp-mw
+spec:
+  selector: { app: kafka }
+  ports:
+    - { name: client, port: 9092, targetPort: 9092 }
+    - { name: ctrl, port: 9093, targetPort: 9093 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: kafka } }
+  template:
+    metadata: { labels: { app: kafka } }
+    spec:
+      containers:
+        - name: kafka
+          image: bitnami/kafka:3.7
+          ports: [{ containerPort: 9092 }, { containerPort: 9093 }]
+          env:
+            - { name: KAFKA_CFG_NODE_ID, value: "1" }
+            - { name: KAFKA_CFG_PROCESS_ROLES, value: "controller,broker" }
+            - { name: KAFKA_CFG_CONTROLLER_QUORUM_VOTERS, value: "1@kafka:9093" }
+            - { name: KAFKA_CFG_LISTENERS, value: "PLAINTEXT://:9092,CONTROLLER://:9093" }
+            - { name: KAFKA_CFG_ADVERTISED_LISTENERS, value: "PLAINTEXT://kafka:9092" }
+            - { name: KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP, value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT" }
+            - { name: KAFKA_CFG_INTER_BROKER_LISTENER_NAME, value: "PLAINTEXT" }
+            - { name: KAFKA_CFG_CONTROLLER_LISTENER_NAMES, value: "CONTROLLER" }
+            - { name: ALLOW_PLAINTEXT_LISTENER, value: "yes" }
+          volumeMounts:
+            - { name: data, mountPath: /bitnami/kafka }
+          readinessProbe:
+            exec: { command: [sh, -c, "kafka-topics.sh --bootstrap-server localhost:9092 --list"] }
+            periodSeconds: 15
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: kafka-pvc }

@@ -1,0 +1,76 @@
+server:
+  port: 8093
+spring:
+  application: { name: platform-service }
+  jackson: { default-property-inclusion: non_null }
+  datasource:
+    url: ${DLP_PG_URL:jdbc:postgresql://localhost:5432/dlp_platform}
+    driver-class-name: org.postgresql.Driver
+    username: ${DLP_PG_USER:dlp}
+    password: ${DLP_PG_PASSWORD:dlp@2026}
+    hikari:
+      pool-name: platform-pg-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: none               # schema.sql 显式建表
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc: { time_zone: UTC }
+    defer-datasource-initialization: true   # schema.sql/data.sql 在 JPA 初始化后执行
+  sql:
+    init:
+      mode: always                  # schema.sql(IF NOT EXISTS) + data.sql(ON CONFLICT DO NOTHING) 幂等
+      encoding: UTF-8
+logging:
+  level: { com.dlp.platform: INFO }
+dlp:
+  platform:
+    mfa-validity-seconds: 300       # 验证码有效期（Req 12.5/12.6）
+    mfa-max-failures: 5            # 连续失败上限（Req 12.7）
+    mfa-lock-seconds: 300          # 锁定时长（Req 12.7）
+  auth:
+    jwt-secret: ${DLP_JWT_SECRET:dlp-platform-secret-change-me-please-32bytes}
+    access-token-ttl-seconds: 7200       # access token 2h
+    refresh-token-ttl-seconds: 604800     # refresh token 7d
+    public-paths:                         # 不需要 Bearer token 的路径
+      - /api/auth/login
+      - /api/auth/refresh
+      - /api/auth/mfa/verify             # MFA 挑战：凭 mfaToken，无需 Bearer
+      - /api/auth/mfa/sms/send
+      - /api/auth/mfa/sms/verify
+      - /api/auth/ldap/login             # LDAP 登录：凭账号密码，无需 Bearer
+    mfa:
+      totp-issuer: ${DLP_MFA_TOTP_ISSUER:DLP-Security}
+      token-ttl-seconds: 300             # mfaToken 有效期（复用 dlp.platform.mfa-validity-seconds 语义）
+      secret-encrypt-key: ${DLP_MFA_SECRET_KEY:dlp-mfa-secret-change-me-please-32bytes}
+    ldap:
+      enabled: ${LDAP_ENABLED:false}
+      url: ${LDAP_URL:ldap://localhost:389}
+      base-dn: ${LDAP_BASE_DN:dc=example,dc=com}
+      bind-dn: ${LDAP_BIND_DN:}
+      bind-password: ${LDAP_BIND_PASSWORD:}
+      user-search-base: ${LDAP_USER_SEARCH_BASE:}
+      user-search-filter: ${LDAP_USER_SEARCH_FILTER:(sAMAccountName={0})}
+      display-name-attribute: ${LDAP_DISPLAY_NAME_ATTRIBUTE:displayName}
+      email-attribute: ${LDAP_EMAIL_ATTRIBUTE:mail}
+      department-attribute: ${LDAP_DEPARTMENT_ATTRIBUTE:department}
+      tls-enabled: ${LDAP_TLS_ENABLED:false}
+      connect-timeout-millis: 5000
+      read-timeout-millis: 5000
+    sms:
+      enabled: ${SMS_ENABLED:false}
+      provider: ${SMS_PROVIDER:log}     # log|aliyun；log=日志+dev 响应回传 code，aliyun=阿里云真实下发
+      code-length: 6
+      expire-seconds: 300
+      send-interval-seconds: 60
+      aliyun:
+        access-key-id: ${ALIYUN_SMS_ACCESS_KEY_ID:}
+        access-key-secret: ${ALIYUN_SMS_ACCESS_KEY_SECRET:}
+        sign-name: ${ALIYUN_SMS_SIGN_NAME:DLP 安全}
+        template-code: ${ALIYUN_SMS_TEMPLATE_CODE:}
+        endpoint: dysmsapi.aliyuncs.com

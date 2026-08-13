@@ -1,0 +1,58 @@
+server:
+  port: 8092
+spring:
+  application: { name: compliance-service }
+  profiles: { active: inmem }
+  jackson: { default-property-inclusion: non_null }
+  # 数据源：缺省 H2 内存（PG 模式，standalone 可跑）；生产用环境变量覆盖为 PostgreSQL
+  datasource:
+    url: ${DLP_PG_URL:jdbc:h2:mem:compliancedb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
+    driver-class-name: ${DLP_PG_DRIVER:org.h2.Driver}
+    username: ${DLP_PG_USER:sa}
+    password: ${DLP_PG_PASSWORD:}
+  jpa:
+    database-platform: ${DLP_JPA_DIALECT:org.hibernate.dialect.H2Dialect}
+    hibernate:
+      ddl-auto: none               # schema.sql 显式建表
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always                  # schema.sql(IF NOT EXISTS) + data.sql(WHERE NOT EXISTS) 幂等
+      encoding: UTF-8
+logging:
+  level: { com.dlp.platform: INFO }
+
+dlp:
+  compliance:
+    metric-store: inmem          # 合规指标存储：inmem（缺省）/ clickhouse
+  reports:
+    generate-fixed-delay-ms: 5000    # 报表生成 worker 轮询间隔（异步处理 pending 任务）
+    schedule-fixed-delay-ms: 60000   # 订阅调度器轮询间隔（扫到期 cron 订阅触发生成）
+
+  # ===== 真实中间件接入（覆盖 platform-common 内存兜底实现）=====
+  # 合规指标聚合 → ClickHouse（ComplianceMetricStore，design.md §3.11 OLAP 聚合）
+  # 报表模板/订阅/历史/任务 → PostgreSQL（ReportService，design.md §3.11 报表模板/调度 PG）
+  # 报表导出文件 → MinIO（ObjectStore，经 EncryptingObjectStore 静态加密）
+  # standalone 默认保持 inmem；生产通过环境变量激活（见下）。
+  timeseries:
+    provider: inmem               # inmem（缺省）/ clickhouse（提供 clickHouseDataSource Bean）
+    clickhouse:
+      url: ${DLP_CLICKHOUSE_URL:jdbc:ch://127.0.0.1:8123/default}
+      username: ${DLP_CLICKHOUSE_USER:default}
+      password: ${DLP_CLICKHOUSE_PASSWORD:}
+      table: dlp_ts_points
+      compliance-table: compliance_metrics
+      auto-init-schema: true
+  object:
+    provider: inmem               # inmem（缺省）/ minio
+    minio:
+      endpoint: ${DLP_MINIO_ENDPOINT:http://127.0.0.1:9100}
+      access-key: ${DLP_MINIO_ACCESS_KEY:dlp_minio}
+      secret-key: ${DLP_MINIO_SECRET_KEY:dlp@MinIO2026}
+      bucket: dlp-reports
+
+# 生产激活示例（环境变量覆盖）：
+#   DLP_TIMESERIES_PROVIDER=clickhouse DLP_COMPLIANCE_METRIC_STORE=clickhouse \
+#   DLP_OBJECT_PROVIDER=minio \
+#   DLP_PG_URL=jdbc:postgresql://.../dlp DLP_PG_DRIVER=org.postgresql.Driver \
+#   DLP_PG_USER=dlp DLP_PG_PASSWORD=... DLP_JPA_DIALECT=org.hibernate.dialect.PostgreSQLDialect

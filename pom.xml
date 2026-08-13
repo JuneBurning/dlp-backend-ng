@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.dlp</groupId>
+    <artifactId>security-platform-backend</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>security-platform-backend</name>
+    <description>安全运营平台后端（DLP + XDR + UEBA + SOAR + 零信任 + 合规审计）</description>
+
+    <properties>
+        <java.version>17</java.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <argLine>-Dfile.encoding=UTF-8</argLine>
+
+        <spring-boot.version>3.3.5</spring-boot.version>
+        <jqwik.version>1.9.0</jqwik.version>
+        <nebula-client.version>3.8.4</nebula-client.version>
+        <opensearch-java.version>2.25.0</opensearch-java.version>
+        <clickhouse-jdbc.version>0.6.5</clickhouse-jdbc.version>
+        <minio.version>8.5.17</minio.version>
+        <milvus-sdk.version>2.4.11</milvus-sdk.version>
+    </properties>
+
+    <modules>
+        <module>platform-common</module>
+        <module>ingest-gateway</module>
+        <module>policy-service</module>
+        <module>stream-processor</module>
+        <module>audit-service</module>
+        <module>dlp-center</module>
+        <module>xdr-service</module>
+        <module>ueba-service</module>
+        <module>zero-trust-service</module>
+        <module>soar-service</module>
+        <module>investigation-service</module>
+        <module>aidr-service</module>
+        <module>compliance-service</module>
+        <module>platform-service</module>
+        <module>retention-service</module>
+        <module>gateway-service</module>
+        <module>etl-service</module>
+        <module>flink-jobs</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot BOM 统一管理所有 spring-* 版本 -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- 平台内部模块 -->
+            <dependency>
+                <groupId>com.dlp</groupId>
+                <artifactId>platform-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dlp</groupId>
+                <artifactId>ingest-gateway</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dlp</groupId>
+                <artifactId>stream-processor</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dlp</groupId>
+                <artifactId>audit-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dlp</groupId>
+                <artifactId>soar-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dlp</groupId>
+                <artifactId>etl-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- 属性测试：jqwik -->
+            <dependency>
+                <groupId>net.jqwik</groupId>
+                <artifactId>jqwik</artifactId>
+                <version>${jqwik.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>net.jqwik</groupId>
+                <artifactId>jqwik-api</artifactId>
+                <version>${jqwik.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>net.jqwik</groupId>
+                <artifactId>jqwik-engine</artifactId>
+                <version>${jqwik.version}</version>
+                <scope>test</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <argLine>@{argLine} -Dfile.encoding=UTF-8</argLine>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+</project>

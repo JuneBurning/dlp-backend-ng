@@ -1,0 +1,22 @@
+# Git / 构建产物
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+*.original
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# 系统/杂项
+.git/
+.gitignore
+*.log
+.DS_Store
+Thumbs.db
+
+# 部署目录自身无需进构建上下文(避免循环)
+deploy/

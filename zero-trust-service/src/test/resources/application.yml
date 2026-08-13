@@ -1,0 +1,25 @@
+# 测试：H2 PostgreSQL 模式 + 内存 provider，不依赖外部中间件
+spring:
+  datasource:
+    url: jdbc:h2:mem:zt-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+dlp:
+  zerotrust:
+    segment:
+      provider: inmem
+    session:
+      provider: inmem
+  bus:
+    provider: inmem
+logging:
+  level: { com.dlp.platform: WARN }

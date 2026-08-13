@@ -1,0 +1,60 @@
+server:
+  port: 8095
+spring:
+  application: { name: gateway-service }
+  jackson: { default-property-inclusion: non_null }
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+logging:
+  level: { com.dlp.platform: INFO }
+dlp:
+  gateway:
+    rate-limit-capacity: 200          # Redis 令牌桶容量（按 tenantId 分桶）
+    rate-limit-refill-per-sec: 50     # 每秒补充令牌数
+    targets: {}                       # serviceName → baseURL；缺省回退 http://localhost:{port}（k8s 用 application-k8s.yml 覆盖）
+    forward-connect-timeout-millis: 2000
+    forward-read-timeout-millis: 10000
+    forward-pool-max-total: 200
+    forward-pool-max-per-route: 50
+    cors-allowed-origins: "*"         # 生产应改为具体源（逗号分隔），届时自动启用 allowCredentials
+  auth:
+    jwt-secret: ${JWT_SECRET:dlp-platform-secret-change-me-please-32bytes}   # k8s 从 dlp-jwt-secret Secret 注入 JWT_SECRET
+    access-token-ttl-seconds: 7200
+    refresh-token-ttl-seconds: 604800
+    public-paths:                         # 网关不要求 Bearer 的路径（登录/刷新/MFA 挑战/LDAP；SSE 流由 endsWith(/stream) 放行）
+      - /api/auth/login
+      - /api/auth/refresh
+      - /api/auth/mfa/verify             # MFA 挑战：凭 mfaToken，无需 Bearer
+      - /api/auth/mfa/recovery
+      - /api/auth/mfa/sms/send
+      - /api/auth/mfa/sms/verify
+      - /api/auth/ldap/login            # LDAP 登录：凭账号密码，无需 Bearer
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 8s
+        wait-duration-in-open-state: 10s
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        retry-exceptions:
+          - org.springframework.web.client.ResourceAccessException   # 仅重试传输错误，不重试 4xx/5xx

@@ -1,0 +1,59 @@
+server:
+  port: 8086
+spring:
+  application:
+    name: xdr-service
+  jackson:
+    default-property-inclusion: non_null
+  datasource:
+    url: ${DLP_PG_URL:jdbc:postgresql://localhost:5432/dlp_platform}
+    driver-class-name: org.postgresql.Driver
+    username: ${DLP_PG_USER:dlp}
+    password: ${DLP_PG_PASSWORD:dlp@2026}
+    hikari:
+      pool-name: xdr-pg-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+logging:
+  level:
+    com.dlp.platform: INFO
+dlp:
+  xdr:
+    correlate-min: 2
+    correlate-max: 500
+  # 告警检索接入 OpenSearch（覆盖 InMemoryAlertStore）
+  search:
+    provider: opensearch
+    opensearch:
+      host: ${DLP_OPENSEARCH_HOST:127.0.0.1}
+      port: ${DLP_OPENSEARCH_PORT:9200}
+      scheme: ${DLP_OPENSEARCH_SCHEME:https}
+      username: ${DLP_OPENSEARCH_USER:admin}
+      password: ${DLP_OPENSEARCH_PASSWORD:DlpAdmin@2026}
+      alert-index: dlp-alerts
+      trust-self-signed: true
+      auto-init-index: true
+  # 趋势聚合接入 ClickHouse（覆盖 InMemoryTimeSeriesStore）
+  timeseries:
+    provider: clickhouse
+    clickhouse:
+      url: ${DLP_CLICKHOUSE_URL:jdbc:ch://127.0.0.1:8123/default}
+      username: ${DLP_CLICKHOUSE_USER:default}
+      password: ${DLP_CLICKHOUSE_PASSWORD:}
+      table: dlp_ts_points
+      auto-init-schema: true

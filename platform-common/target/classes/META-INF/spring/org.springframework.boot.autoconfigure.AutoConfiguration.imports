@@ -1,0 +1,8 @@
+com.dlp.platform.common.config.PlatformCommonAutoConfiguration
+com.dlp.platform.common.storage.nebula.NebulaGraphConfiguration
+com.dlp.platform.common.storage.opensearch.OpenSearchConfiguration
+com.dlp.platform.common.storage.clickhouse.ClickHouseConfiguration
+com.dlp.platform.common.storage.minio.MinioConfiguration
+com.dlp.platform.common.storage.milvus.MilvusConfiguration
+com.dlp.platform.common.storage.kafka.KafkaEventBusConfiguration
+com.dlp.platform.common.storage.geo.GeoConfiguration

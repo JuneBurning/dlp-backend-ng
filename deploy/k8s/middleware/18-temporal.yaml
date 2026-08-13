@@ -1,0 +1,37 @@
+# Temporal 1.23 工作流引擎(auto-setup) —— SOAR playbook 编排
+# 依赖 PostgreSQL(platform postgres:5432, 库名 temporal/temporal_visibility)
+apiVersion: v1
+kind: Service
+metadata:
+  name: temporal
+  namespace: dlp-mw
+spec:
+  selector: { app: temporal }
+  ports:
+    - { name: grpc, port: 7233, targetPort: 7233 }
+    - { name: ui, port: 8088, targetPort: 8088 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temporal
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: temporal } }
+  template:
+    metadata: { labels: { app: temporal } }
+    spec:
+      containers:
+        - name: temporal
+          image: temporalio/auto-setup:1.23.0
+          ports: [{ containerPort: 7233 }, { containerPort: 8088 }]
+          env:
+            - { name: DB, value: postgres12 }
+            - { name: DB_PORT, value: "5432" }
+            - { name: POSTGRES_USER, value: dlp }
+            - { name: POSTGRES_PWD, value: dlp@2026 }
+            - { name: POSTGRES_SEEDS, value: postgres.dlp-mw.svc.cluster.local }
+            - { name: DBNAME, value: temporal }
+            - { name: VISIBILITY_DBNAME, value: temporal_visibility }
+            - { name: SERVICES, value: "frontend,history,matching,worker,scheduler" }

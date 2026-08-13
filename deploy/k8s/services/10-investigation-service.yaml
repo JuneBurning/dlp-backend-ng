@@ -1,0 +1,44 @@
+# investigation-service (port 8090)
+apiVersion: v1
+kind: Service
+metadata:
+  name: investigation-service
+  namespace: dlp-svc
+spec:
+
+  selector: { app: investigation-service }
+  ports:
+    - { name: http, port: 8090, targetPort: 8090 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: investigation-service
+  namespace: dlp-svc
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: investigation-service } }
+  template:
+    metadata: { labels: { app: investigation-service } }
+    spec:
+      containers:
+        - name: investigation-service
+          image: dlp/investigation-service:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8090 }]
+          envFrom:
+            - configMapRef: { name: dlp-app-config }
+            - secretRef: { name: dlp-mw-secret }
+            - secretRef: { name: dlp-jwt-secret }
+          readinessProbe:
+            tcpSocket: { port: 8090 }
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket: { port: 8090 }
+            initialDelaySeconds: 120
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }

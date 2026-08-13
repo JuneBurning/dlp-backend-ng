@@ -1,0 +1,41 @@
+server:
+  port: 8088
+spring:
+  application: { name: zero-trust-service }
+  jackson: { default-property-inclusion: non_null }
+  # 数据源：缺省 H2 内存（PG 模式，standalone 可跑）；生产用环境变量覆盖为 PostgreSQL
+  datasource:
+    url: jdbc:h2:mem:zt;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: none
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+  # Redis（dlp.zerotrust.session.provider=redis 时启用；生产环境变量覆盖）
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: ""
+# 真实中间件 provider 开关（缺省=内存兜底，测试不依赖外部中间件）
+dlp:
+  zerotrust:
+    segment:
+      provider: inmem   # inmem | jpa
+    session:
+      provider: inmem   # inmem | redis
+  bus:
+    provider: inmem     # inmem | kafka（kafka 时 spring.kafka.* 生效）
+  # 生产激活示例：
+  # zerotrust.segment.provider: jpa
+  # zerotrust.session.provider: redis
+  # bus.provider: kafka
+  # spring.kafka.bootstrap-servers: kafka:9092
+logging:
+  level: { com.dlp.platform: INFO }

@@ -1,0 +1,19 @@
+server:
+  port: 8083
+spring:
+  application:
+    name: stream-processor
+  profiles:
+    active: inmem
+  main:
+    web-application-type: servlet
+logging:
+  level:
+    com.dlp.platform: INFO
+
+dlp:
+  stream:
+    dlq-initial-interval-ms: 1000      # 初始退避 1s（Req 14.3）
+    dlq-max-interval-ms: 60000         # 最大间隔 60s（Req 14.3）
+    dlq-max-attempts: 10               # 最多重试 10 次（Req 14.3/14.4）
+    persist-slack-ms: 5000            # ack 后 5s 内落地（Req 14.1）

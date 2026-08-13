@@ -1,0 +1,60 @@
+server:
+  port: 8090
+spring:
+  application: { name: investigation-service }
+  profiles: { active: inmem }
+  jackson: { default-property-inclusion: non_null }
+logging:
+  level: { com.dlp.platform: INFO }
+
+dlp:
+  investigation:
+    max-query-length: 1024        # 查询字符串长度上限（Req 9.1/9.3）
+    max-search-span-days: 90      # 时间跨度上限（Req 9.1/9.3）
+    max-search-results: 1000      # 单次响应最多记录数（Req 9.1）
+    max-evidence-refs: 500        # 证据引用上限（Req 9.6/9.7）
+    evidence-retention-days: 180  # WORM 保留期（Req 15.4）
+    evidence-store: inmem         # 证据元数据存储：inmem（缺省）/ opensearch
+
+  # ===== 真实中间件接入（覆盖 platform-common 内存兜底实现）=====
+  # 统一搜索/IOC 狩猎 → OpenSearch（EventSearchStore/EventSink，design.md §3.9）
+  # 证据内容 → MinIO（ObjectStore，经 EncryptingObjectStore 静态加密）
+  # 证据元数据 → OpenSearch（EvidenceStore，可检索文档 + 受损标记原位更新）
+  # IOC 图关联 → NebulaGraph（GraphStore，design.md §3.9 图数据库 IOC 关联）
+  # standalone 默认保持 inmem；生产通过环境变量激活（见下）。
+  search:
+    provider: inmem               # inmem（缺省）/ opensearch
+    event-store: inmem            # inmem（缺省）/ opensearch（investigation 独立部署时检索真实事件）
+    opensearch:
+      host: ${DLP_OPENSEARCH_HOST:127.0.0.1}
+      port: ${DLP_OPENSEARCH_PORT:9200}
+      scheme: ${DLP_OPENSEARCH_SCHEME:https}
+      username: ${DLP_OPENSEARCH_USER:admin}
+      password: ${DLP_OPENSEARCH_PASSWORD:DlpAdmin@2026}
+      alert-index: dlp-alerts
+      event-index: dlp-events
+      export-job-index: audit-export-jobs
+      evidence-index: investigation-evidence
+      trust-self-signed: true
+      auto-init-index: true
+  object:
+    provider: inmem               # inmem（缺省）/ minio
+    minio:
+      endpoint: ${DLP_MINIO_ENDPOINT:http://127.0.0.1:9100}
+      access-key: ${DLP_MINIO_ACCESS_KEY:dlp_minio}
+      secret-key: ${DLP_MINIO_SECRET_KEY:dlp@MinIO2026}
+      bucket: dlp-evidence
+  graph:
+    provider: inmem               # inmem（缺省）/ nebula（IOC 图关联真实实现）
+    nebula:
+      hosts: ${DLP_NEBULA_HOSTS:127.0.0.1:9669}
+      username: ${DLP_NEBULA_USER:root}
+      password: ${DLP_NEBULA_PASSWORD:nebula}
+      space: ${DLP_NEBULA_SPACE:dlp_graph}
+      auto-init-schema: true
+      replica-factor: 1
+
+# 生产激活示例（环境变量覆盖）：
+#   DLP_SEARCH_PROVIDER=opensearch DLP_SEARCH_EVENT_STORE=opensearch \
+#   DLP_OBJECT_PROVIDER=minio DLP_INVESTIGATION_EVIDENCE_STORE=opensearch \
+#   DLP_GRAPH_PROVIDER=nebula DLP_NEBULA_HOSTS=nebula:9669

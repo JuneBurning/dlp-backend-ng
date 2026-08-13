@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.dlp</groupId>
+        <artifactId>security-platform-backend</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>platform-common</artifactId>
+    <packaging>jar</packaging>
+    <name>platform-common</name>
+    <description>共享内核：租户上下文、领域模型、枚举、统一分页/错误模型、多租户隔离基础设施、存储接缝抽象</description>
+
+    <dependencies>
+        <!-- Spring Web（Filter、@RestControllerAdvice 等基础） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <!-- 参数校验 JSR-380 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- Spring Data JPA（关系型兜底，H2 dev profile；JPA 元注解在这里被引用） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Redis：共享令牌桶限流抽象（RedisTokenBucket）。provided 不传染给下游模块，
+             仅 gateway/ingest-gateway 各自以 compile 引入 starter 时才在运行期可用。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-pool2</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- NebulaGraph 图数据库客户端：GraphStore 真实实现（NebulaGraphStore）。
+             provided 不传染给下游模块，仅 ueba/dlp-center 等以 compile 引入时才在运行期可用。 -->
+        <dependency>
+            <groupId>com.vesoft</groupId>
+            <artifactId>client</artifactId>
+            <version>${nebula-client.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- OpenSearch Java 客户端：AlertStore/EventSearchStore 真实实现。
+             provided 不传染，仅 xdr/dlp-center/audit 等以 compile 引入时运行期可用。 -->
+        <dependency>
+            <groupId>org.opensearch.client</groupId>
+            <artifactId>opensearch-java</artifactId>
+            <version>${opensearch-java.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ClickHouse JDBC（http classifier 内含 http 客户端）：TimeSeriesStore 趋势聚合真实实现。
+             provided 不传染，仅 xdr/dlp-center/compliance 等以 compile 引入时运行期可用。 -->
+        <dependency>
+            <groupId>com.clickhouse</groupId>
+            <artifactId>clickhouse-jdbc</artifactId>
+            <version>${clickhouse-jdbc.version}</version>
+            <classifier>http</classifier>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- MinIO Java SDK：ObjectStore 证据/附件对象存储真实实现。provided 不传染。 -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>${minio.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Milvus Java SDK：VectorStore 语义检索真实实现。provided 不传染。 -->
+        <dependency>
+            <groupId>io.milvus</groupId>
+            <artifactId>milvus-sdk-java</artifactId>
+            <version>${milvus-sdk.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Spring Kafka：EventBus 的 Kafka 真实实现（dlp.bus.provider=kafka 激活）。provided 不传染；版本由 Spring Boot BOM 管理。 -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- commons-codec：TotpService 的 Base32 编解码（RFC 6238 TOTP 自实现，无外部 TOTP 库）。 -->
+        <dependency>
+            <groupId>commons-codec</groupId>
+            <artifactId>commons-codec</artifactId>
+        </dependency>
+
+        <!-- Spring LDAP：LdapAuthService 真实实现（dlp.auth.ldap.enabled=true 激活）。provided 不传染。 -->
+        <dependency>
+            <groupId>org.springframework.ldap</groupId>
+            <artifactId>spring-ldap-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- 阿里云短信 SDK：AliyunSmsSender 真实实现（dlp.auth.sms.provider=aliyun 激活）。provided 不传染。 -->
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>dysmsapi20170525</artifactId>
+            <version>2.0.24</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- 测试 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Testcontainers 测试框架依赖（Task 1.1；Spring Boot BOM 管理版本） -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

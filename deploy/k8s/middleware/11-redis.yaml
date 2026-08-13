@@ -1,0 +1,30 @@
+# Redis 7 —— 缓存/会话/限流/热基线
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: dlp-mw
+spec:
+  selector: { app: redis }
+  ports:
+    - { name: tcp, port: 6379, targetPort: 6379 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata: { labels: { app: redis } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports: [{ containerPort: 6379 }]
+          args: [redis-server, --requirepass, dlpRedis2026, --appendonly, "yes"]
+          readinessProbe:
+            exec: { command: [sh, -c, "redis-cli -a dlpRedis2026 ping | grep PONG"] }
+            periodSeconds: 10

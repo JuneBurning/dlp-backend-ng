@@ -1,0 +1,14 @@
+# DLP 平台命名空间
+# - dlp-mw: 中间件栈
+# - dlp-svc: 微服务
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dlp-mw
+  labels: { app.kubernetes.io/part-of: dlp-platform }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dlp-svc
+  labels: { app.kubernetes.io/part-of: dlp-platform }

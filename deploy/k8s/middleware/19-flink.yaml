@@ -1,0 +1,56 @@
+# Apache Flink 1.18 session 集群(JobManager + TaskManager, JDK17)—— flink-jobs 作业经 REST 提交
+# 提交: kubectl -n dlp-mw exec deploy/flink-jobmanager -- \
+#   flink run -m localhost:8081 -c com.dlp.flink.FlinkJobsBootstrap -p 8 /opt/flink-jobs/flink-jobs.jar
+apiVersion: v1
+kind: Service
+metadata:
+  name: flink-jobmanager
+  namespace: dlp-mw
+spec:
+  selector: { app: flink-jobmanager }
+  ports:
+    - { name: rest, port: 8081, targetPort: 8081 }
+    - { name: rpc, port: 6123, targetPort: 6123 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flink-jobmanager
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: flink-jobmanager } }
+  template:
+    metadata: { labels: { app: flink-jobmanager } }
+    spec:
+      containers:
+        - name: jobmanager
+          image: flink:1.18.1-java17
+          args: [jobmanager]
+          ports: [{ containerPort: 8081 }, { containerPort: 6123 }]
+          env:
+            - { name: FLINK_JOB_MANAGER_RPC_ADDRESS, value: flink-jobmanager }
+            - { name: FLINK_TASK_MANAGER_NUMBER_OF_TASK_SLOTS, value: "4" }
+          readinessProbe:
+            httpGet: { path: /overview, port: 8081 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flink-taskmanager
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: flink-taskmanager } }
+  template:
+    metadata: { labels: { app: flink-taskmanager } }
+    spec:
+      containers:
+        - name: taskmanager
+          image: flink:1.18.1-java17
+          args: [taskmanager]
+          env:
+            - { name: FLINK_JOB_MANAGER_RPC_ADDRESS, value: flink-jobmanager }
+            - { name: FLINK_TASK_MANAGER_NUMBER_OF_TASK_SLOTS, value: "4" }

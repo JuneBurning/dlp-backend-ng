@@ -1,0 +1,69 @@
+server:
+  port: 8091
+spring:
+  application: { name: aidr-service }
+  profiles: { active: inmem }
+  jackson: { default-property-inclusion: non_null }
+logging:
+  level: { com.dlp.platform: INFO }
+
+dlp:
+  aidr:
+    max-log-page-size: 100
+    max-top-k: 100
+    embedding-dim: 8           # 嵌入维度（与 dlp.embedding.dim / Milvus collection dimension 须一致）
+    store: inmem               # AIDR 存储：inmem（缺省）/ opensearch
+    usage-store: inmem         # 用量统计存储：inmem（缺省）/ clickhouse
+
+  # 嵌入模型（design.md §3.10 语义检索）
+  embedding:
+    provider: hashing          # hashing（缺省，签名特征哈希）/ http（调用外部嵌入模型端点）
+    dim: ${DLP_EMBEDDING_DIM:8}
+    http:
+      url: ${DLP_EMBEDDING_URL:http://localhost:8088/embed}   # provider=http 时启用
+
+  # ===== 真实中间件接入（覆盖 platform-common 内存兜底实现）=====
+  # AI 应用清单 + 访问日志 → OpenSearch（AidrStore，design.md §3.10 ES）
+  # 语义检索 → Milvus（VectorStore，design.md §3.10 向量库，向量由 EmbeddingService 生成）
+  # 用量统计 → ClickHouse（AidrUsageStore，design.md §3.10 OLAP 用量统计）
+  # standalone 默认保持 inmem；生产通过环境变量激活（见下）。
+  search:
+    provider: inmem               # inmem（缺省）/ opensearch
+    opensearch:
+      host: ${DLP_OPENSEARCH_HOST:127.0.0.1}
+      port: ${DLP_OPENSEARCH_PORT:9200}
+      scheme: ${DLP_OPENSEARCH_SCHEME:https}
+      username: ${DLP_OPENSEARCH_USER:admin}
+      password: ${DLP_OPENSEARCH_PASSWORD:DlpAdmin@2026}
+      alert-index: dlp-alerts
+      event-index: dlp-events
+      export-job-index: audit-export-jobs
+      evidence-index: investigation-evidence
+      aidr-app-index: aidr-ai-apps
+      aidr-access-log-index: aidr-access-logs
+      trust-self-signed: true
+      auto-init-index: true
+  vector:
+    provider: inmem               # inmem（缺省）/ milvus
+    milvus:
+      host: ${DLP_MILVUS_HOST:127.0.0.1}
+      port: ${DLP_MILVUS_PORT:19530}
+      collection: dlp_vectors
+      dimension: ${DLP_MILVUS_DIMENSION:8}   # 须与 dlp.embedding.dim 一致
+      auto-init-collection: true
+  timeseries:
+    provider: inmem               # inmem（缺省）/ clickhouse（提供 clickHouseDataSource Bean）
+    clickhouse:
+      url: ${DLP_CLICKHOUSE_URL:jdbc:ch://127.0.0.1:8123/default}
+      username: ${DLP_CLICKHOUSE_USER:default}
+      password: ${DLP_CLICKHOUSE_PASSWORD:}
+      table: dlp_ts_points
+      compliance-table: compliance_metrics
+      aidr-usage-table: aidr_usage
+      auto-init-schema: true
+
+# 生产激活示例（环境变量覆盖）：
+#   DLP_SEARCH_PROVIDER=opensearch DLP_AIDR_STORE=opensearch \
+#   DLP_VECTOR_PROVIDER=milvus \
+#   DLP_AIDR_USAGE_STORE=clickhouse DLP_TIMESERIES_PROVIDER=clickhouse \
+#   DLP_EMBEDDING_PROVIDER=http DLP_EMBEDDING_URL=http://embed-server:8088/embed DLP_EMBEDDING_DIM=768 DLP_MILVUS_DIMENSION=768

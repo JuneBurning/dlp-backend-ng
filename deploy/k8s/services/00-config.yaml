@@ -1,0 +1,116 @@
+# =============================================================================
+# DLP 微服务共享配置 —— 全量真实接线
+# 9 类中间件连接变量(非敏感) + provider 翻转开关 全部装进 ConfigMap;
+# 密码装进 dlp-mw-secret / dlp-jwt-secret。所有服务 envFrom 三者, 多挂无害(服务只读自己用的)。
+# 各服务 application.yml 已用 ${DLP_*} / ${SPRING_*} 占位符, 此处覆盖即生效。
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dlp-app-config
+  namespace: dlp-svc
+data:
+  TZ: Asia/Shanghai
+
+  # ---- PostgreSQL(placeholder 服务用 DLP_PG_*; 硬编码 H2 的 policy/zero-trust/soar 用 SPRING_DATASOURCE_*)----
+  DLP_PG_URL: jdbc:postgresql://postgres.dlp-mw.svc.cluster.local:5432/dlp_platform
+  DLP_PG_USER: dlp
+  DLP_PG_DRIVER: org.postgresql.Driver
+  DLP_JPA_DIALECT: org.hibernate.dialect.PostgreSQLDialect
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.dlp-mw.svc.cluster.local:5432/dlp_platform
+  SPRING_DATASOURCE_USERNAME: dlp
+  SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+  SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+
+  # ---- OpenSearch ----
+  DLP_OPENSEARCH_HOST: opensearch.dlp-mw.svc.cluster.local
+  DLP_OPENSEARCH_PORT: "9200"
+  DLP_OPENSEARCH_SCHEME: https
+  DLP_OPENSEARCH_USER: admin
+
+  # ---- MinIO ----
+  DLP_MINIO_ENDPOINT: http://minio.dlp-mw.svc.cluster.local:9000
+  DLP_MINIO_ACCESS_KEY: dlp_minio
+
+  # ---- ClickHouse ----
+  DLP_CLICKHOUSE_URL: jdbc:ch://clickhouse.dlp-mw.svc.cluster.local:8123/default
+  DLP_CLICKHOUSE_USER: default
+
+  # ---- NebulaGraph ----
+  DLP_NEBULA_HOSTS: nebula-graphd.dlp-mw.svc.cluster.local:9669
+  DLP_NEBULA_USER: root
+  DLP_NEBULA_SPACE: dlp_graph
+
+  # ---- Milvus ----
+  DLP_MILVUS_HOST: milvus.dlp-mw.svc.cluster.local
+  DLP_MILVUS_PORT: "19530"
+
+  # ---- Temporal ----
+  DLP_TEMPORAL_TARGET: temporal.dlp-mw.svc.cluster.local:7233
+  DLP_TEMPORAL_NAMESPACE: default
+  DLP_TEMPORAL_TASK_QUEUE: soar-playbooks
+
+  # ---- Kafka ----
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka.dlp-mw.svc.cluster.local:9092
+  DLP_BUS_PROVIDER: kafka
+
+  # ---- Redis(gateway/ingest 用 REDIS_*;soar/zero-trust 用 SPRING_DATA_REDIS_*)----
+  SPRING_DATA_REDIS_HOST: redis.dlp-mw.svc.cluster.local
+  SPRING_DATA_REDIS_PORT: "6379"
+  REDIS_HOST: redis.dlp-mw.svc.cluster.local
+
+  # ---- provider 翻转开关(各服务只读自己 application.yml 里定义的那条; 无定义则忽略)----
+  # 检索/事件存储 → OpenSearch(audit/investigation/aidr/retention 默认 inmem, 翻 opensearch; dlp-center/xdr 已默认)
+  DLP_SEARCH_PROVIDER: opensearch
+  DLP_SEARCH_EVENT_STORE: opensearch
+  DLP_AUDIT_EXPORT_STORE: opensearch
+  DLP_INVESTIGATION_EVIDENCE_STORE: opensearch
+  DLP_AIDR_STORE: opensearch
+  # 对象存储 → MinIO(audit/investigation/compliance 默认 inmem, 翻 minio; dlp-center 已默认)
+  DLP_OBJECT_PROVIDER: minio
+  # 图 → Nebula(investigation 默认 inmem, 翻 nebula; dlp-center/ueba 已默认)
+  DLP_GRAPH_PROVIDER: nebula
+  # 向量 → Milvus(aidr 默认 inmem, 翻 milvus; dlp-center 已默认)
+  DLP_VECTOR_PROVIDER: milvus
+  # 时序/OLAP → ClickHouse(aidr/compliance/retention 默认 inmem, 翻 clickhouse; dlp-center/xdr 已默认)
+  DLP_TIMESERIES_PROVIDER: clickhouse
+  DLP_COMPLIANCE_METRIC_STORE: clickhouse
+  # JPA 存储翻转(soar/retention/etl/zero-trust 默认 inmem, 翻 jpa)
+  DLP_SOAR_STORE_PROVIDER: jpa
+  DLP_RETENTION_CONFIG_STORE: jpa
+  DLP_ETL_CONFIG_STORE: jpa
+  DLP_ETL_RUN_STORE: jpa
+  DLP_ZEROTRUST_SEGMENT_PROVIDER: jpa
+  # 幂等/会话 → Redis(soar/zero-trust 默认 inmem, 翻)
+  DLP_SOAR_IDEMPOTENCY_PROVIDER: redis
+  DLP_ZEROTRUST_SESSION_PROVIDER: redis
+  # 工作流 → Temporal(soar 默认 inmem, 翻)
+  DLP_SOAR_ENGINE_PROVIDER: temporal
+---
+# 中间件密码(生产应改由 Sealed Secrets / Vault 注入)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dlp-mw-secret
+  namespace: dlp-svc
+type: Opaque
+stringData:
+  DLP_PG_PASSWORD: dlp@2026
+  SPRING_DATASOURCE_PASSWORD: dlp@2026
+  DLP_OPENSEARCH_PASSWORD: DlpAdmin@2026
+  DLP_MINIO_SECRET_KEY: dlp@MinIO2026
+  DLP_CLICKHOUSE_PASSWORD: ""
+  DLP_NEBULA_PASSWORD: nebula
+  SPRING_DATA_REDIS_PASSWORD: dlpRedis2026
+  REDIS_PASSWORD: dlpRedis2026
+---
+# JWT 共享密钥(platform-service 签发 / gateway-service 校验, 必须一致)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dlp-jwt-secret
+  namespace: dlp-svc
+type: Opaque
+stringData:
+  JWT_SECRET: dlp-platform-secret-change-me-please-32bytes
+  DLP_JWT_SECRET: dlp-platform-secret-change-me-please-32bytes

@@ -1,0 +1,108 @@
+# Milvus 2.4 standalone (向量数据库) —— AI 语义检索/AIDR
+# 含内部依赖 etcd + minio(milvus 专用, 与平台对象存储分开)
+---
+# ---- etcd ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: milvus-etcd
+  namespace: dlp-mw
+spec:
+  selector: { app: milvus-etcd }
+  ports: [{ port: 2379, targetPort: 2379 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: milvus-etcd
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: milvus-etcd } }
+  template:
+    metadata: { labels: { app: milvus-etcd } }
+    spec:
+      containers:
+        - name: etcd
+          image: quay.io/coreos/etcd:v3.5.5
+          command: [etcd, -advertise-client-urls=http://milvus-etcd:2379, -listen-client-urls, http://0.0.0.0:2379, --data-dir, /etcd]
+          ports: [{ containerPort: 2379 }]
+---
+# ---- milvus 内部 minio ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: milvus-minio
+  namespace: dlp-mw
+spec:
+  selector: { app: milvus-minio }
+  ports: [{ port: 9000, targetPort: 9000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: milvus-minio
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: milvus-minio } }
+  template:
+    metadata: { labels: { app: milvus-minio } }
+    spec:
+      containers:
+        - name: minio
+          image: minio/minio:latest
+          args: [server, /data]
+          ports: [{ containerPort: 9000 }]
+          env:
+            - { name: MINIO_ROOT_USER, value: minioadmin }
+            - { name: MINIO_ROOT_PASSWORD, value: minioadmin }
+---
+# ---- milvus ----
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: milvus-pvc
+  namespace: dlp-mw
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 10Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: milvus
+  namespace: dlp-mw
+spec:
+  selector: { app: milvus }
+  ports:
+    - { name: grpc, port: 19530, targetPort: 19530 }
+    - { name: health, port: 9091, targetPort: 9091 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: milvus
+  namespace: dlp-mw
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: milvus } }
+  template:
+    metadata: { labels: { app: milvus } }
+    spec:
+      containers:
+        - name: milvus
+          image: milvusdb/milvus:v2.4.0
+          args: [milvus, run, standalone]
+          ports: [{ containerPort: 19530 }, { containerPort: 9091 }]
+          env:
+            - { name: ETCD_ENDPOINTS, value: milvus-etcd:2379 }
+            - { name: MINIO_ADDRESS, value: milvus-minio:9000 }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/milvus }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 9091 }
+            periodSeconds: 30
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: milvus-pvc }

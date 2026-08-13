@@ -1,0 +1,56 @@
+server:
+  port: 8089
+spring:
+  application: { name: soar-service }
+  jackson: { default-property-inclusion: non_null }
+  # 数据源：缺省 H2 内存（PG 模式，standalone 可跑）；生产用环境变量覆盖为 PostgreSQL
+  datasource:
+    url: jdbc:h2:mem:soardb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: none
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+  # Redis（dlp.soar.idempotency.provider=redis 时启用；生产环境变量覆盖）
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: ""
+  # Kafka（dlp.bus.provider=kafka 时启用；playbook-triggers 经真实 Kafka）
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: soar-service
+      auto-offset-reset: earliest
+logging:
+  level: { com.dlp.platform: INFO }
+dlp:
+  soar:
+    retry-max-attempts: 3            # 最多重试 3 次（Req 8.9）
+    retry-initial-ms: 1000          # 初始退避 1s（Req 8.9）
+    retry-max-ms: 30000             # 最大间隔 30s（Req 8.9）
+    store:
+      provider: inmem              # inmem | jpa（PostgreSQL）
+    idempotency:
+      provider: inmem              # inmem | redis（Redis 幂等）
+    engine:
+      provider: inmem              # inmem | temporal（SOAR 工作流引擎，design §4.12）
+    temporal:                      # 仅 dlp.soar.engine.provider=temporal 时生效
+      target: ${DLP_TEMPORAL_TARGET:127.0.0.1:7233}
+      namespace: ${DLP_TEMPORAL_NAMESPACE:default}
+      task-queue: ${DLP_TEMPORAL_TASK_QUEUE:soar-playbooks}
+  bus:
+    provider: inmem                # inmem | kafka
+  # 生产激活示例（环境变量覆盖）：
+  #   SPRING_DATASOURCE_URL=jdbc:postgresql://.../dlp
+  #   SPRING_DATA_REDIS_HOST=... ; dlp.soar.idempotency.provider=redis
+  #   SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092 ; dlp.bus.provider=kafka
+  #   dlp.soar.store.provider=jpa
+  #   dlp.soar.engine.provider=temporal ; DLP_TEMPORAL_TARGET=temporal:7233

@@ -1,0 +1,22 @@
+# =============================================================================
+# DLP 安全运营平台 —— 顶层编排(一把全起)
+# 定义共享网络, include 两个子 compose: 中间件栈 + 15 微服务。服务自动连真实中间件。
+# 用法(在仓库根目录执行):
+#   docker compose -f deploy/docker/docker-compose.yml build
+#   docker compose -f deploy/docker/docker-compose.yml up -d
+#   docker compose -f deploy/docker/docker-compose.yml logs -f gateway-service
+#   docker compose -f deploy/docker/docker-compose.yml down          # 保留卷
+#   docker compose -f deploy/docker/docker-compose.yml down -v       # 连卷删除(慎)
+# 首选方式见 deploy/docker/up.sh(一键 build+up+健康检查)。
+# =============================================================================
+networks:
+  dlp-mw:
+    name: dlp-mw
+    driver: bridge
+  dlp-svc:
+    name: dlp-svc
+    driver: bridge
+
+include:
+  - docker-compose.middleware.yml
+  - docker-compose.services.yml

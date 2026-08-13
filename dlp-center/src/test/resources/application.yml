@@ -1,0 +1,44 @@
+# 测试专用：内嵌 H2（PostgreSQL 兼容模式）+ 全部内存兜底存储（不启用任何真实中间件 provider）。
+# 生产 application.yml 走真实 PostgreSQL + OpenSearch + NebulaGraph + MinIO + Milvus + ClickHouse。
+server:
+  port: 0
+spring:
+  application:
+    name: dlp-center
+  jackson:
+    default-property-inclusion: non_null
+  datasource:
+    url: jdbc:h2:mem:dlpdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc: { time_zone: UTC }
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+logging:
+  level:
+    com.dlp.platform: INFO
+dlp:
+  center:
+    max-batch-handle: 500
+    lineage-max-depth: 5
+  ingest:
+    max-batch-count: 10000
+    max-batch-bytes: 10485760
+    rate-limit-capacity: 100
+    rate-limit-refill-per-sec: 20
+    agent-token-lifetime-seconds: 86400
+  dlp:
+    publish-policies-on-startup: true
+  # 测试不设任何 provider → 使用 platform-common 内存兜底（AlertStore/GraphStore/ObjectStore/VectorStore/TimeSeriesStore/EventStore）
